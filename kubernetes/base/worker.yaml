@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: worker }
+  template:
+    metadata:
+      labels: { app: worker }
+    spec:
+      serviceAccountName: helpdesk-app
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: worker
+          image: helpdesk-backend
+          command: ["python", "worker.py"]
+          ports:
+            - { containerPort: 9100, name: metrics }
+          envFrom:
+            - configMapRef: { name: helpdesk-config }
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: helpdesk-secrets, key: POSTGRES_PASSWORD } }
+            - name: DATABASE_URL
+              value: "postgresql+psycopg2://helpdesk_user:$(POSTGRES_PASSWORD)@postgres:5432/helpdesk_db"
+            - name: RABBITMQ_USER
+              valueFrom: { secretKeyRef: { name: helpdesk-secrets, key: RABBITMQ_USER } }
+            - name: RABBITMQ_PASSWORD
+              valueFrom: { secretKeyRef: { name: helpdesk-secrets, key: RABBITMQ_PASSWORD } }
+            - name: JWT_SECRET_KEY # requis par la config partagée, non utilisé par le worker
+              valueFrom: { secretKeyRef: { name: helpdesk-secrets, key: JWT_SECRET_KEY } }
+          # Le worker touche /tmp/worker-heartbeat toutes les 15 s tant que sa boucle RabbitMQ tourne.
+          livenessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - "import os,sys,time; sys.exit(0 if time.time()-os.path.getmtime('/tmp/worker-heartbeat') < 60 else 1)"
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { cpu: 300m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: worker-metrics
+  labels: { app: worker }
+spec:
+  selector: { app: worker }
+  ports:
+    - { name: metrics, port: 9100, targetPort: metrics }

@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: helpdesk-config
+data:
+  LOG_LEVEL: "INFO"
+  RABBITMQ_HOST: "rabbitmq"
+  S3_BUCKET: "helpdesk-attachments"
+  S3_REGION: "eu-west-3"
+  S3_ENDPOINT: ""          # vide = AWS S3 ; surchargé en dev (MinIO)
+  S3_SSE: ""               # "aws:kms" en prod ; surchargé par l'overlay
+  S3_AUTO_CREATE_BUCKET: "false"
+  BACKUP_BUCKET: "helpdesk-backups"

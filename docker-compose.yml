@@ -1,0 +1,114 @@
+# Stack complète en local : docker compose up --build
+# Les secrets viennent du fichier .env (voir .env.example) — aucun mot de passe en dur.
+name: helpdesk
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql+psycopg2://helpdesk_user:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env}@postgres:5432/helpdesk_db
+  S3_ENDPOINT: http://minio:9000
+  S3_ACCESS_KEY: helpdesk_admin
+  S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD manquant dans .env}
+  S3_BUCKET: helpdesk-attachments
+  S3_AUTO_CREATE_BUCKET: "true"
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_USER: helpdesk_user
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD manquant dans .env}
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY manquant dans .env}
+  ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: helpdesk_db
+      POSTGRES_USER: helpdesk_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U helpdesk_user -d helpdesk_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [backend-net]
+
+  minio:
+    image: minio/minio:RELEASE.2024-12-18T13-15-44Z
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: helpdesk_admin
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD manquant dans .env}
+    ports:
+      - "127.0.0.1:9001:9001" # console, accessible uniquement depuis la machine locale
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [backend-net]
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: helpdesk_user
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD manquant dans .env}
+    ports:
+      - "127.0.0.1:15672:15672" # console de gestion, locale uniquement
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [backend-net]
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment: *backend-env
+    ports:
+      - "127.0.0.1:8000:8000" # Swagger sur http://localhost:8000/docs
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      minio: { condition: service_healthy }
+    networks: [backend-net, frontend-net]
+
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    command: ["python", "worker.py"]
+    environment: *backend-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      minio: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(0 if time.time()-os.path.getmtime('/tmp/worker-heartbeat') < 60 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+    networks: [backend-net]
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "8080:8080" # application sur http://localhost:8080
+    depends_on:
+      - backend
+    networks: [frontend-net]
+
+networks:
+  backend-net: {}
+  frontend-net: {}
+
+volumes:
+  postgres_data:
+  minio_data:
+  rabbitmq_data:

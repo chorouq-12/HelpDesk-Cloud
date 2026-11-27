@@ -1,0 +1,27 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: helpdesk-backend
+  namespace: monitoring
+  labels: { release: kube-prometheus-stack }
+spec:
+  namespaceSelector:
+    matchNames: [helpdesk-dev, helpdesk-prod]
+  selector:
+    matchLabels: { app: backend }
+  endpoints:
+    - { port: http, path: /metrics, interval: 15s }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: helpdesk-worker
+  namespace: monitoring
+  labels: { release: kube-prometheus-stack }
+spec:
+  namespaceSelector:
+    matchNames: [helpdesk-dev, helpdesk-prod]
+  selector:
+    matchLabels: { app: worker }
+  endpoints:
+    - { port: metrics, path: /metrics, interval: 15s }

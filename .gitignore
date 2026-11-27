@@ -1,0 +1,41 @@
+# Secrets et variables d'environnement
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+kubeconfig
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node.js / Vue.js
+node_modules/
+dist/
+.npm/
+
+# IDE et système
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+
+# Logs
+*.log
+
+# Divers
+.ruff_cache/
+*.tfplan
+tfplan
+.terraform.lock.hcl.bak

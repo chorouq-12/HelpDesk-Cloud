@@ -1,0 +1,26 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Pas de namespace ici : chaque overlay (dev / prod) impose le sien (ISO 27001 A.8.31).
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: helpdesk-cloud
+resources:
+  - serviceaccount.yaml
+  - configmap.yaml
+  - postgres.yaml
+  - rabbitmq.yaml
+  - backend.yaml
+  - worker.yaml
+  - frontend.yaml
+  - backup-cronjob.yaml
+  - networkpolicy.yaml
+images:
+  - name: helpdesk-backend
+    newName: ghcr.io/OWNER/helpdesk-backend
+    newTag: latest
+  - name: helpdesk-frontend
+    newName: ghcr.io/OWNER/helpdesk-frontend
+    newTag: latest
+  - name: helpdesk-backup
+    newName: ghcr.io/OWNER/helpdesk-backup
+    newTag: latest

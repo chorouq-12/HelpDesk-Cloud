@@ -1,0 +1,24 @@
+flowchart LR
+  U([Utilisateur]) -->|HTTPS| ING[Ingress NGINX + TLS]
+  subgraph EKS["Cluster EKS - namespace helpdesk-prod"]
+    ING --> FE[Frontend Vue + nginx]
+    FE -->|/api| BE[Backend FastAPI x2-5 - HPA]
+    BE --> PG[(PostgreSQL - PVC chiffré)]
+    BE -->|publie| MQ{{RabbitMQ}}
+    MQ -->|consomme| WK[Worker]
+    WK --> PG
+    CJ[CronJob backup] --> PG
+  end
+  BE -->|IRSA| S3[(S3 attachments - KMS)]
+  WK -->|IRSA| S3
+  CJ -->|IRSA| S3B[(S3 backups - KMS)]
+  subgraph MON["namespace monitoring"]
+    PR[Prometheus] --> GR[Grafana]
+    LK[Loki + Promtail] --> GR
+    PR --> AM[Alertmanager]
+  end
+  PR -. scrape /metrics .-> BE
+  PR -. scrape /metrics .-> WK
+  GH[GitHub Actions] -->|OIDC| EKS
+  GH --> REG[(GHCR)]
+  TF[Terraform] --> EKS

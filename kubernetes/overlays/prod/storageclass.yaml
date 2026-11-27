@@ -1,0 +1,13 @@
+# Volumes EBS gp3 chiffrés au repos (A.8.24). Les overlays ne préfixent pas les ressources
+# cluster-scoped : le nom reste « gp3-encrypted ».
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: gp3-encrypted
+provisioner: ebs.csi.aws.com
+parameters:
+  type: gp3
+  encrypted: "true"
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true
+reclaimPolicy: Retain

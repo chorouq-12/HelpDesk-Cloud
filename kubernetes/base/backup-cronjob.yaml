@@ -1,0 +1,41 @@
+# Sauvegarde quotidienne de PostgreSQL vers le stockage objet (ISO 27001 A.8.13).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+spec:
+  schedule: "30 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels: { app: postgres-backup }
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: helpdesk-app
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: backup
+              image: helpdesk-backup
+              envFrom:
+                - configMapRef: { name: helpdesk-config }
+              env:
+                - { name: PGHOST, value: postgres }
+                - { name: PGDATABASE, value: helpdesk_db }
+                - { name: PGUSER, value: helpdesk_user }
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: helpdesk-secrets, key: POSTGRES_PASSWORD } }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { cpu: 300m, memory: 256Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: { drop: ["ALL"] }

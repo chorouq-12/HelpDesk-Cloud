@@ -1,0 +1,77 @@
+# SLI / SLO et alertes (ISO 27001 A.8.16 — activités de surveillance).
+#   SLO 1 — Disponibilité : 99 % des requêtes sans erreur 5xx sur 30 jours.
+#   SLO 2 — Latence       : 95 % des requêtes servies en moins de 500 ms.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: helpdesk-slo-and-alerts
+  namespace: monitoring
+  labels: { release: kube-prometheus-stack }
+spec:
+  groups:
+    - name: helpdesk.sli
+      interval: 30s
+      rules:
+        - record: helpdesk:requests:rate5m
+          expr: sum(rate(http_requests_total{job=~".*backend.*", path!~"/health|/ready"}[5m]))
+        - record: helpdesk:errors:ratio_rate5m
+          expr: |
+            sum(rate(http_requests_total{job=~".*backend.*", status=~"5..", path!~"/health|/ready"}[5m]))
+            / clamp_min(sum(rate(http_requests_total{job=~".*backend.*", path!~"/health|/ready"}[5m])), 1e-9)
+        - record: helpdesk:availability:ratio_rate5m
+          expr: 1 - helpdesk:errors:ratio_rate5m
+        - record: helpdesk:latency:p95_seconds5m
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{job=~".*backend.*", path!~"/health|/ready"}[5m])))
+        - record: helpdesk:latency:under500ms_ratio_rate5m
+          expr: |
+            sum(rate(http_request_duration_seconds_bucket{job=~".*backend.*", le="0.5", path!~"/health|/ready"}[5m]))
+            / clamp_min(sum(rate(http_request_duration_seconds_count{job=~".*backend.*", path!~"/health|/ready"}[5m])), 1e-9)
+        - record: helpdesk:availability:ratio_rate30d
+          expr: |
+            1 - (
+              sum(increase(http_requests_total{job=~".*backend.*", status=~"5..", path!~"/health|/ready"}[30d]))
+              / clamp_min(sum(increase(http_requests_total{job=~".*backend.*", path!~"/health|/ready"}[30d])), 1)
+            )
+    - name: helpdesk.alerts
+      rules:
+        - alert: HelpDeskHighErrorRate
+          expr: helpdesk:errors:ratio_rate5m > 0.05
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: "Plus de 5 % d'erreurs 5xx sur l'API"
+            description: "Taux d'erreurs actuel : {{ $value | humanizePercentage }}. Le budget d'erreur du SLO de disponibilité (1 %) est en train de brûler."
+        - alert: HelpDeskHighLatencyP95
+          expr: helpdesk:latency:p95_seconds5m > 1
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "Latence p95 de l'API supérieure à 1 s depuis 10 min"
+            description: "p95 = {{ $value | humanizeDuration }}."
+        - alert: HelpDeskBackendDown
+          expr: sum(up{job=~".*backend.*"}) == 0 or absent(up{job=~".*backend.*"})
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: "Aucun pod backend ne répond"
+        - alert: HelpDeskWorkerStalled
+          expr: |
+            increase(attachments_uploaded_total[15m]) > 0
+            and sum(increase(worker_attachments_processed_total[15m])) == 0
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "Des pièces jointes sont reçues mais le worker n'en traite aucune"
+        - alert: HelpDeskLoginFailuresBurst
+          expr: sum(increase(login_failures_total[5m])) > 20
+          labels: { severity: warning }
+          annotations:
+            summary: "Rafale d'échecs de connexion (possible attaque par force brute)"
+            description: "{{ $value }} échecs en 5 minutes."
+        - alert: HelpDeskPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace=~"helpdesk-.*"}[15m]) > 3
+          labels: { severity: warning }
+          annotations:
+            summary: "Le pod {{ $labels.pod }} redémarre en boucle"

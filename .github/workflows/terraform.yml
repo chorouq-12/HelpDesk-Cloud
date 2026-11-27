@@ -1,0 +1,39 @@
+name: Terraform (plan / apply manuel)
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "plan, apply ou destroy"
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    # L'environnement « production » peut exiger une approbation manuelle (Settings > Environments).
+    environment: production
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_TERRAFORM_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+      - run: terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+      - run: terraform plan -input=false -var="ci_deploy_role_arn=${{ vars.AWS_DEPLOY_ROLE_ARN }}" -out=tfplan
+        if: inputs.action != 'destroy'
+      - run: terraform apply -input=false tfplan
+        if: inputs.action == 'apply'
+      - run: terraform destroy -input=false -auto-approve -var="force_destroy_buckets=true" -var="ci_deploy_role_arn=${{ vars.AWS_DEPLOY_ROLE_ARN }}"
+        if: inputs.action == 'destroy'

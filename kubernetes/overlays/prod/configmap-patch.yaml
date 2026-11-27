@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: helpdesk-config
+data:
+  S3_REGION: "eu-west-3"
+  S3_SSE: "aws:kms"
+  # Noms réels fournis par `terraform output` : à reporter ici.
+  S3_BUCKET: "helpdesk-prod-attachments"
+  BACKUP_BUCKET: "helpdesk-prod-backups"
+  LOG_LEVEL: "INFO"

@@ -1,0 +1,6 @@
+# cp terraform.tfvars.example terraform.tfvars   (le vrai fichier est ignoré par Git)
+region              = "eu-west-3"
+environment         = "prod"
+node_capacity_type  = "ON_DEMAND"   # "SPOT" pour réduire le coût (voir docs/FINOPS.md)
+ci_deploy_role_arn  = ""            # sortie `deploy_role_arn` de infra/bootstrap
+allowed_api_cidrs   = ["0.0.0.0/0"] # idéalement votre IP : ["203.0.113.7/32"]

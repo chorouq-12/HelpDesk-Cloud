@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - minio.yaml
+patches:
+  # En dev, le back, le worker et la sauvegarde parlent à MinIO avec des clés issues du Secret.
+  - target: { kind: Deployment, name: "backend|worker" }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: S3_ACCESS_KEY, valueFrom: { secretKeyRef: { name: helpdesk-secrets, key: MINIO_ROOT_USER } } }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: S3_SECRET_KEY, valueFrom: { secretKeyRef: { name: helpdesk-secrets, key: MINIO_ROOT_PASSWORD } } }
+  - target: { kind: CronJob, name: postgres-backup }
+    patch: |-
+      - op: add
+        path: /spec/jobTemplate/spec/template/spec/containers/0/env/-
+        value: { name: AWS_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: helpdesk-secrets, key: MINIO_ROOT_USER } } }
+      - op: add
+        path: /spec/jobTemplate/spec/template/spec/containers/0/env/-
+        value: { name: AWS_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: helpdesk-secrets, key: MINIO_ROOT_PASSWORD } } }

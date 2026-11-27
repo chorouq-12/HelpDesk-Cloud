@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: helpdesk-config
+data:
+  S3_ENDPOINT: "http://minio:9000"
+  S3_REGION: "us-east-1"
+  S3_AUTO_CREATE_BUCKET: "true"
+  S3_SSE: ""
+  LOG_LEVEL: "DEBUG"

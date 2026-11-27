@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Production sur EKS : S3 réel via IRSA, volumes EBS chiffrés, Ingress + TLS (A.8.24, A.8.31).
+namespace: helpdesk-prod
+resources:
+  - ../../base
+  - namespace.yaml
+  - storageclass.yaml
+  - ingress.yaml
+patches:
+  - path: configmap-patch.yaml
+  - path: serviceaccount-patch.yaml
+  - target: { kind: StatefulSet, name: "postgres|rabbitmq" }
+    patch: |-
+      - op: add
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: gp3-encrypted
