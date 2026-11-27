@@ -5,7 +5,7 @@ metadata:
 spec:
   acme:
     server: https://acme-v02.api.letsencrypt.org/directory
-    email: vous@example.com # <- à remplacer
+    email: chaiboubchorouq.il.esisa.2020.2021@gmail.com
     privateKeySecretRef: { name: letsencrypt-prod-key }
     solvers:
       - http01: { ingress: { ingressClassName: nginx } }
