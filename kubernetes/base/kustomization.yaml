@@ -16,11 +16,11 @@ resources:
   - networkpolicy.yaml
 images:
   - name: helpdesk-backend
-    newName: ghcr.io/OWNER/helpdesk-backend
+    newName: ghcr.io/chorouq-12/helpdesk-backend
     newTag: latest
   - name: helpdesk-frontend
-    newName: ghcr.io/OWNER/helpdesk-frontend
+    newName: ghcr.io/chorouq-12/helpdesk-frontend
     newTag: latest
   - name: helpdesk-backup
-    newName: ghcr.io/OWNER/helpdesk-backup
+    newName: ghcr.io/chorouq-12/helpdesk-backup
     newTag: latest
